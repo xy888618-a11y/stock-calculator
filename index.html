@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>股票持仓市值计算器</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", Arial, sans-serif;
+      color: #1f2937;
+      background: #f4f6f8;
+      line-height: 1.5;
+    }
+
+    .page {
+      width: min(1180px, 100%);
+      margin: 0 auto;
+      padding: 18px 12px 36px;
+    }
+
+    header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 0 16px;
+    }
+
+    h1 {
+      margin: 0;
+      color: #111827;
+      font-size: clamp(24px, 4vw, 34px);
+      letter-spacing: 0;
+    }
+
+    .status {
+      min-height: 22px;
+      margin: 0;
+      color: #64748b;
+      font-size: 13px;
+      text-align: right;
+    }
+
+    .status.error {
+      color: #b91c1c;
+    }
+
+    .panel {
+      margin-bottom: 12px;
+      border: 1px solid #d9dee7;
+      border-radius: 8px;
+      background: #ffffff;
+      overflow: hidden;
+    }
+
+    .form {
+      display: grid;
+      grid-template-columns: 1fr 1.2fr 1fr 1fr auto;
+      gap: 10px;
+      padding: 14px;
+      align-items: end;
+    }
+
+    .field {
+      display: flex;
+      min-width: 0;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    label {
+      color: #475569;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    input,
+    select {
+      width: 100%;
+      height: 40px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 0 10px;
+      color: #111827;
+      background: #ffffff;
+      font-size: 15px;
+      outline: none;
+    }
+
+    input:focus,
+    select:focus {
+      border-color: #2563eb;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+    }
+
+    button {
+      height: 40px;
+      border: 0;
+      border-radius: 6px;
+      padding: 0 14px;
+      color: #ffffff;
+      background: #2563eb;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    button:disabled {
+      background: #94a3b8;
+      cursor: wait;
+    }
+
+    .ghost {
+      color: #334155;
+      background: #e2e8f0;
+    }
+
+    .danger {
+      color: #b91c1c;
+      background: #fee2e2;
+    }
+
+    .holders {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 0 14px 14px;
+    }
+
+    .holder {
+      height: 34px;
+      border: 1px solid #dbe3ee;
+      border-radius: 6px;
+      padding: 0 10px;
+      color: #334155;
+      background: #f8fafc;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .holder.active {
+      color: #ffffff;
+      border-color: #2563eb;
+      background: #2563eb;
+    }
+
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      border-bottom: 1px solid #e5e7eb;
+      align-items: center;
+    }
+
+    .toolbar strong {
+      color: #111827;
+      font-size: 16px;
+    }
+
+    .table {
+      width: 100%;
+    }
+
+    .table-head,
+    .stock-row,
+    .total-row {
+      display: grid;
+      grid-template-columns: 0.8fr 1.2fr 0.8fr 1fr 1fr 1.05fr 1.05fr 0.8fr 1fr 56px;
+      gap: 8px;
+      align-items: center;
+      padding: 10px 12px;
+    }
+
+    .table-head {
+      color: #64748b;
+      background: #f8fafc;
+      border-bottom: 1px solid #e5e7eb;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .stock-row {
+      min-height: 58px;
+      border-bottom: 1px solid #eef2f7;
+      font-size: 12px;
+    }
+
+    .stock-row:last-child {
+      border-bottom: 0;
+    }
+
+    .stock-row.holder-break {
+      margin-top: 10px;
+      border-top: 1px solid #d9dee7;
+    }
+
+    .cell {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .cell b {
+      display: block;
+      color: #111827;
+      font-size: 13px;
+    }
+
+    .cell small {
+      display: block;
+      color: #64748b;
+      font-size: 12px;
+    }
+
+    .mini-input {
+      height: 34px;
+      padding: 0 8px;
+      font-size: 13px;
+    }
+
+    .delete-btn {
+      width: 50px;
+      height: 32px;
+      padding: 0;
+      font-size: 13px;
+    }
+
+    .total-row {
+      color: #111827;
+      background: #fbfdff;
+      border-top: 1px solid #e5e7eb;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .empty {
+      padding: 30px 14px;
+      color: #64748b;
+      text-align: center;
+      font-size: 14px;
+    }
+
+    .red {
+      color: #dc2626 !important;
+    }
+
+    .green {
+      color: #16a34a !important;
+    }
+
+    .note {
+      margin: 12px 2px 0;
+      color: #64748b;
+      font-size: 12px;
+    }
+
+    @media (max-width: 980px) {
+      .form {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .form button {
+        width: 100%;
+      }
+
+      .table-head {
+        display: none;
+      }
+
+      .stock-row,
+      .total-row {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 10px;
+        padding: 12px;
+      }
+
+      .cell::before {
+        content: attr(data-label);
+        display: block;
+        margin-bottom: 3px;
+        color: #64748b;
+        font-size: 11px;
+        font-weight: 700;
+      }
+    }
+
+    @media (max-width: 560px) {
+      header {
+        display: block;
+      }
+
+      .status {
+        margin-top: 6px;
+        text-align: left;
+      }
+
+      .form {
+        grid-template-columns: 1fr;
+      }
+
+      .toolbar {
+        align-items: stretch;
+        flex-direction: column;
+      }
+
+      .toolbar button {
+        width: 100%;
+      }
+
+      .stock-row,
+      .total-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header>
+      <h1>股票持仓市值计算器</h1>
+      <p id="status" class="status">正在准备...</p>
+    </header>
+
+    <section class="panel">
+      <div class="form">
+        <div class="field">
+          <label for="holderInput">持有人</label>
+          <input id="holderInput" type="text" placeholder="例如：张三" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="stockInput">股票名称或代码</label>
+          <input id="stockInput" type="text" placeholder="例如：贵州茅台、600519、00700" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="sharesInput">持股数量（股）</label>
+          <input id="sharesInput" type="number" min="0" step="1" placeholder="例如：1000">
+        </div>
+        <div class="field">
+          <label for="targetInput">预期总市值（亿元）</label>
+          <input id="targetInput" type="number" min="0" step="0.01" placeholder="例如：3000">
+        </div>
+        <button id="addBtn" type="button">添加持仓</button>
+      </div>
+      <div id="holders" class="holders"></div>
+    </section>
+
+    <section class="panel">
+      <div class="toolbar">
+        <strong id="listTitle">持仓明细</strong>
+        <button id="refreshBtn" type="button" class="ghost">更新腾讯行情</button>
+      </div>
+      <div class="table">
+        <div class="table-head">
+          <div>持有人</div>
+          <div>股票</div>
+          <div>当前价</div>
+          <div>持股数量</div>
+          <div>持有市值</div>
+          <div>预期总市值（亿元）</div>
+          <div>预期持有市值</div>
+          <div>预期涨幅</div>
+          <div>增加额</div>
+          <div>操作</div>
+        </div>
+        <div id="rows"></div>
+        <div id="totals"></div>
+      </div>
+    </section>
+
+    <p class="note">行情通过腾讯公开接口按股票代码更新，接口可能延迟或不可用；本工具只做普通计算，不构成投资建议。A 股习惯：上涨为红色，下跌为绿色。</p>
+  </main>
+
+  <script>
+    var STORAGE_KEY = "stock-holding-calculator-v2";
+    var state = {
+      activeHolder: "全部",
+      holdings: []
+    };
+
+    var statusEl = document.getElementById("status");
+    var holderInput = document.getElementById("holderInput");
+    var stockInput = document.getElementById("stockInput");
+    var sharesInput = document.getElementById("sharesInput");
+    var targetInput = document.getElementById("targetInput");
+    var addBtn = document.getElementById("addBtn");
+    var refreshBtn = document.getElementById("refreshBtn");
+    var holdersEl = document.getElementById("holders");
+    var rowsEl = document.getElementById("rows");
+    var totalsEl = document.getElementById("totals");
+    var listTitle = document.getElementById("listTitle");
+
+    function toNumber(value) {
+      var number = Number(value);
+      return isFinite(number) ? number : 0;
+    }
+
+    function uid() {
+      return String(Date.now()) + "-" + String(Math.random()).slice(2, 8);
+    }
+
+    function setStatus(text, isError) {
+      statusEl.textContent = text;
+      statusEl.className = isError ? "status error" : "status";
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function loadState() {
+      try {
+        var saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+        if (saved && Array.isArray(saved.holdings)) {
+          state = saved;
+        }
+      } catch (error) {
+        state = { activeHolder: "全部", holdings: [] };
+      }
+    }
+
+    function formatWan(value) {
+      if (!isFinite(value) || value === 0) {
+        return "--";
+      }
+      return "￥" + value.toLocaleString("zh-CN", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      }) + " 万元";
+    }
+
+    function formatYiInput(valueWan) {
+      var yi = toNumber(valueWan) / 10000;
+      if (!isFinite(yi) || yi === 0) {
+        return "";
+      }
+      return String(Number(yi.toFixed(4)));
+    }
+
+    function formatPrice(value) {
+      if (!isFinite(value) || value === 0) {
+        return "--";
+      }
+      return "￥" + value.toFixed(2);
+    }
+
+    function formatPercent(value, ready) {
+      if (!ready || !isFinite(value)) {
+        return "--";
+      }
+      return value.toFixed(2) + "%";
+    }
+
+    function formatShares(value) {
+      if (!isFinite(value) || value === 0) {
+        return "--";
+      }
+      if (value >= 100000000) {
+        return (value / 100000000).toFixed(2) + " 亿股";
+      }
+      if (value >= 10000) {
+        return (value / 10000).toFixed(2) + " 万股";
+      }
+      return Math.round(value).toLocaleString("zh-CN") + " 股";
+    }
+
+    function formatCode(symbol) {
+      if (!symbol) {
+        return "";
+      }
+      return symbol.slice(0, 2).toUpperCase() + " " + symbol.slice(2);
+    }
+
+    function getHolders() {
+      var map = {};
+      var list = [];
+      state.holdings.forEach(function(item) {
+        if (item.holder && !map[item.holder]) {
+          map[item.holder] = true;
+          list.push(item.holder);
+        }
+      });
+      return list;
+    }
+
+    function visibleHoldings() {
+      if (state.activeHolder === "全部") {
+        var grouped = [];
+        getHolders().forEach(function(holder) {
+          state.holdings.forEach(function(item) {
+            if (item.holder === holder) {
+              grouped.push(item);
+            }
+          });
+        });
+        return grouped;
+      }
+      return state.holdings.filter(function(item) {
+        return item.holder === state.activeHolder;
+      });
+    }
+
+    function calculate(item) {
+      var price = toNumber(item.price);
+      var shares = toNumber(item.shares);
+      var currentMarketWan = toNumber(item.marketCapWan);
+      var targetMarketWan = toNumber(item.targetMarketWan);
+      var currentHoldingWan = price * shares / 10000;
+      var targetHoldingWan = 0;
+      var growthRate = 0;
+
+      if (currentMarketWan > 0 && targetMarketWan > 0 && currentHoldingWan > 0) {
+        targetHoldingWan = targetMarketWan / currentMarketWan * currentHoldingWan;
+        growthRate = (targetMarketWan - currentMarketWan) / currentMarketWan * 100;
+      }
+
+      return {
+        currentHoldingWan: currentHoldingWan,
+        targetHoldingWan: targetHoldingWan,
+        growthRate: growthRate,
+        increaseWan: targetHoldingWan - currentHoldingWan,
+        ready: currentMarketWan > 0 && targetMarketWan > 0 && currentHoldingWan > 0
+      };
+    }
+
+    function trendClass(value, ready) {
+      if (!ready || !isFinite(value) || value === 0) {
+        return "";
+      }
+      return value > 0 ? "red" : "green";
+    }
+
+    function renderHolders() {
+      var holders = ["全部"].concat(getHolders());
+      if (holders.indexOf(state.activeHolder) === -1) {
+        state.activeHolder = "全部";
+      }
+      holdersEl.innerHTML = "";
+      holders.forEach(function(name) {
+        var button = document.createElement("button");
+        button.type = "button";
+        button.className = name === state.activeHolder ? "holder active" : "holder";
+        button.textContent = name;
+        button.addEventListener("click", function() {
+          state.activeHolder = name;
+          saveState();
+          render();
+        });
+        holdersEl.appendChild(button);
+      });
+    }
+
+    function renderRows() {
+      var rows = visibleHoldings();
+      rowsEl.innerHTML = "";
+      totalsEl.innerHTML = "";
+      listTitle.textContent = state.activeHolder === "全部" ? "持仓明细" : state.activeHolder + "的持仓";
+
+      if (rows.length === 0) {
+        rowsEl.innerHTML = '<div class="empty">还没有持仓记录。</div>';
+        return;
+      }
+
+      var totalCurrent = 0;
+      var totalTarget = 0;
+      var totalIncrease = 0;
+      var totalCount = 0;
+      var lastHolder = "";
+
+      rows.forEach(function(item) {
+        var result = calculate(item);
+
+        if (state.activeHolder === "全部" && lastHolder && lastHolder !== item.holder) {
+          rowsEl.appendChild(createTotalRow(lastHolder + "合计", totalCount, totalCurrent, totalTarget, totalIncrease));
+          totalCurrent = 0;
+          totalTarget = 0;
+          totalIncrease = 0;
+          totalCount = 0;
+        }
+
+        totalCurrent += result.currentHoldingWan;
+        totalTarget += result.targetHoldingWan;
+        totalIncrease += result.ready ? result.increaseWan : 0;
+        totalCount += 1;
+
+        var row = document.createElement("div");
+        row.className = "stock-row";
+        if (state.activeHolder === "全部" && lastHolder && lastHolder !== item.holder) {
+          row.className += " holder-break";
+        }
+        lastHolder = item.holder;
+        row.innerHTML =
+          '<div class="cell" data-label="持有人">' + escapeHtml(item.holder) + '</div>' +
+          '<div class="cell" data-label="股票"><b>' + escapeHtml(item.name || item.keyword || "--") + '</b><small>' + escapeHtml(formatCode(item.symbol)) + '</small></div>' +
+          '<div class="cell" data-label="当前价">' + formatPrice(item.price) + '</div>' +
+          '<div class="cell" data-label="持股数量"><input class="mini-input" type="number" min="0" step="1" value="' + item.shares + '" data-action="shares" data-id="' + item.id + '"></div>' +
+          '<div class="cell" data-label="持有市值">' + formatWan(result.currentHoldingWan) + '</div>' +
+          '<div class="cell" data-label="预期总市值（亿元）"><input class="mini-input" type="number" min="0" step="0.01" value="' + formatYiInput(item.targetMarketWan) + '" data-action="target" data-id="' + item.id + '"></div>' +
+          '<div class="cell" data-label="预期持有市值">' + formatWan(result.targetHoldingWan) + '</div>' +
+          '<div class="cell ' + trendClass(result.growthRate, result.ready) + '" data-label="预期涨幅">' + formatPercent(result.growthRate, result.ready) + '</div>' +
+          '<div class="cell ' + trendClass(result.increaseWan, result.ready) + '" data-label="增加额">' + formatWan(result.increaseWan) + '</div>' +
+          '<div class="cell" data-label="操作"><button type="button" class="danger delete-btn" data-action="delete" data-id="' + item.id + '">删除</button></div>';
+        rowsEl.appendChild(row);
+      });
+
+      rowsEl.appendChild(createTotalRow(state.activeHolder === "全部" ? lastHolder + "合计" : "合计", totalCount, totalCurrent, totalTarget, totalIncrease));
+    }
+
+    function createTotalRow(label, count, totalCurrent, totalTarget, totalIncrease) {
+      var total = document.createElement("div");
+      total.className = "total-row";
+      total.innerHTML =
+        '<div class="cell" data-label="合计">' + escapeHtml(label) + '</div>' +
+        '<div class="cell" data-label="股票">持股数 ' + count + '</div>' +
+        '<div class="cell" data-label="当前价">--</div>' +
+        '<div class="cell" data-label="持股数量">--</div>' +
+        '<div class="cell" data-label="持有市值">' + formatWan(totalCurrent) + '</div>' +
+        '<div class="cell" data-label="预期总市值（亿元）">--</div>' +
+        '<div class="cell" data-label="预期持有市值">' + formatWan(totalTarget) + '</div>' +
+        '<div class="cell" data-label="预期涨幅">--</div>' +
+        '<div class="cell ' + trendClass(totalIncrease, true) + '" data-label="增加额">' + formatWan(totalIncrease) + '</div>' +
+        '<div class="cell" data-label="操作">--</div>';
+      return total;
+    }
+
+    function render() {
+      renderHolders();
+      renderRows();
+    }
+
+    function escapeHtml(value) {
+      return String(value || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    function loadRemoteScript(url, callback) {
+      var script = document.createElement("script");
+      var done = false;
+      var timer = setTimeout(function() {
+        finish(false);
+      }, 10000);
+
+      function finish(success) {
+        if (done) {
+          return;
+        }
+        done = true;
+        clearTimeout(timer);
+        if (script.parentNode) {
+          script.parentNode.removeChild(script);
+        }
+        callback(success);
+      }
+
+      script.charset = "GBK";
+      script.src = url;
+      script.onload = function() {
+        finish(true);
+      };
+      script.onerror = function() {
+        finish(false);
+      };
+      document.body.appendChild(script);
+    }
+
+    function guessSymbol(input) {
+      var text = String(input || "").trim();
+      if (/^(sh|sz|hk)\d{5,6}$/i.test(text)) {
+        return text.toLowerCase();
+      }
+      if (/^\d{5}$/.test(text)) {
+        return "hk" + text;
+      }
+      if (/^\d{6}$/.test(text)) {
+        return /^(5|6|9)/.test(text) ? "sh" + text : "sz" + text;
+      }
+      return "";
+    }
+
+    function findSymbol(keyword, callback) {
+      var directSymbol = guessSymbol(keyword);
+      if (directSymbol) {
+        callback(directSymbol);
+        return;
+      }
+
+      window.v_hint = "";
+      loadRemoteScript("https://smartbox.gtimg.cn/s3/?q=" + encodeURIComponent(keyword) + "&t=all&c=1", function(success) {
+        callback(success ? parseSearchResult(window.v_hint) : "");
+      });
+    }
+
+    function parseSearchResult(data) {
+      var text = typeof data === "string" ? data : "";
+      var groups = text.split("^");
+      var i;
+
+      for (i = 0; i < groups.length; i++) {
+        var parts = groups[i].split("~");
+        var market = parts[0] || "";
+        var code = parts[1] || "";
+
+        if (/^(sh|sz|hk)\d{5,6}$/.test(market)) {
+          return market;
+        }
+        if (/^(sh|sz|hk)$/.test(market) && code) {
+          return market + code;
+        }
+      }
+      return "";
+    }
+
+    function fetchQuote(symbol, callback) {
+      var variableName = "v_" + symbol;
+      window[variableName] = "";
+
+      loadRemoteScript("https://qt.gtimg.cn/q=" + symbol, function(success) {
+        callback(success ? parseQuote(symbol, window[variableName]) : null);
+      });
+    }
+
+    function parseQuote(symbol, data) {
+      var text = typeof data === "string" ? data : "";
+      var parts = text.split("~");
+      var price = toNumber(parts[3]);
+      var marketCapYi = toNumber(parts[45]);
+      var marketCapWan = marketCapYi * 10000;
+      var shareCapital = 0;
+
+      if (price > 0 && marketCapWan > 0) {
+        shareCapital = marketCapWan * 10000 / price;
+      }
+
+      if (!parts[1] || price <= 0) {
+        return null;
+      }
+
+      return {
+        symbol: symbol,
+        name: parts[1],
+        price: price,
+        marketCapWan: marketCapWan,
+        shareCapital: shareCapital
+      };
+    }
+
+    function updateItemQuote(item, quote) {
+      if (!quote) {
+        item.error = "行情获取失败";
+        return;
+      }
+      item.symbol = quote.symbol;
+      item.name = quote.name;
+      item.price = quote.price;
+      item.marketCapWan = quote.marketCapWan;
+      item.shareCapital = quote.shareCapital;
+      item.updatedAt = new Date().toLocaleString("zh-CN");
+      item.error = "";
+    }
+
+    function addHolding() {
+      var holder = holderInput.value.trim();
+      var keyword = stockInput.value.trim();
+      var shares = toNumber(sharesInput.value);
+      var targetMarketWan = toNumber(targetInput.value) * 10000;
+
+      if (!holder) {
+        setStatus("请先输入持有人。", true);
+        holderInput.focus();
+        return;
+      }
+      if (!keyword) {
+        setStatus("请先输入股票名称或代码。", true);
+        stockInput.focus();
+        return;
+      }
+      if (shares <= 0) {
+        setStatus("请填写持股数量。", true);
+        sharesInput.focus();
+        return;
+      }
+      if (targetMarketWan <= 0) {
+        setStatus("请填写预期总市值，单位是亿元。", true);
+        targetInput.focus();
+        return;
+      }
+
+      addBtn.disabled = true;
+      setStatus("正在查询腾讯行情...");
+
+      findSymbol(keyword, function(symbol) {
+        if (!symbol) {
+          addBtn.disabled = false;
+          setStatus("没有找到这只股票，请尝试输入代码。", true);
+          return;
+        }
+
+        fetchQuote(symbol, function(quote) {
+          addBtn.disabled = false;
+          if (!quote) {
+            setStatus("腾讯行情暂时没有返回有效数据。", true);
+            return;
+          }
+
+          state.holdings.push({
+            id: uid(),
+            holder: holder,
+            keyword: keyword,
+            symbol: symbol,
+            name: quote.name,
+            price: quote.price,
+            marketCapWan: quote.marketCapWan,
+            shareCapital: quote.shareCapital,
+            shares: shares,
+            targetMarketWan: targetMarketWan,
+            updatedAt: new Date().toLocaleString("zh-CN"),
+            error: ""
+          });
+          state.activeHolder = holder;
+          saveState();
+          render();
+          stockInput.value = "";
+          sharesInput.value = "";
+          targetInput.value = "";
+          setStatus("已添加，并保存到本机浏览器。");
+        });
+      });
+    }
+
+    function refreshAllQuotes() {
+      var items = state.holdings.filter(function(item) {
+        return item.symbol;
+      });
+      var index = 0;
+
+      if (items.length === 0) {
+        setStatus("暂无持仓记录。");
+        render();
+        return;
+      }
+
+      refreshBtn.disabled = true;
+      setStatus("正在更新腾讯行情 0/" + items.length + "...");
+
+      function next() {
+        if (index >= items.length) {
+          refreshBtn.disabled = false;
+          saveState();
+          render();
+          setStatus("行情已更新：" + new Date().toLocaleString("zh-CN"));
+          return;
+        }
+
+        fetchQuote(items[index].symbol, function(quote) {
+          updateItemQuote(items[index], quote);
+          index += 1;
+          setStatus("正在更新腾讯行情 " + index + "/" + items.length + "...");
+          render();
+          next();
+        });
+      }
+
+      next();
+    }
+
+    rowsEl.addEventListener("change", function(event) {
+      var action = event.target.getAttribute("data-action");
+      var id = event.target.getAttribute("data-id");
+      var item = state.holdings.find(function(row) {
+        return row.id === id;
+      });
+
+      if (!item) {
+        return;
+      }
+      if (action === "shares") {
+        item.shares = toNumber(event.target.value);
+      }
+      if (action === "target") {
+        item.targetMarketWan = toNumber(event.target.value) * 10000;
+      }
+      saveState();
+      renderRows();
+    });
+
+    rowsEl.addEventListener("click", function(event) {
+      var action = event.target.getAttribute("data-action");
+      var id = event.target.getAttribute("data-id");
+
+      if (action !== "delete") {
+        return;
+      }
+
+      state.holdings = state.holdings.filter(function(item) {
+        return item.id !== id;
+      });
+      saveState();
+      render();
+      setStatus("已删除持仓记录。");
+    });
+
+    addBtn.addEventListener("click", addHolding);
+    refreshBtn.addEventListener("click", refreshAllQuotes);
+
+    [holderInput, stockInput, sharesInput, targetInput].forEach(function(input) {
+      input.addEventListener("keydown", function(event) {
+        if (event.key === "Enter") {
+          addHolding();
+        }
+      });
+    });
+
+    loadState();
+    render();
+    refreshAllQuotes();
+  </script>
+</body>
+</html>
